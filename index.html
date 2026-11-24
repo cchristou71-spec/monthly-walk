@@ -544,6 +544,7 @@ const NAV_APP_LABELS = {
   google: 'Google Maps',
   os: 'OS Maps',
   komoot: 'Komoot',
+  organicmaps: 'Organic Maps',
   outdooractive: 'Outdoor Active',
   outdoorsgps: 'Outdoors GPS',
   alltrails: 'AllTrails',
@@ -564,6 +565,7 @@ function NavHelp() {
           <button onClick={() => pick('google')}>Google Maps</button>
           <button onClick={() => pick('os')}>OS Maps</button>
           <button onClick={() => pick('komoot')}>Komoot</button>
+          <button onClick={() => pick('organicmaps')}>Organic Maps</button>
           <button onClick={() => pick('outdooractive')}>Outdoor Active</button>
           <button onClick={() => pick('outdoorsgps')}>Outdoors GPS</button>
           <button onClick={() => pick('alltrails')}>AllTrails</button>
@@ -580,6 +582,8 @@ function NavHelp() {
     stepsText = <React.Fragment><b>1.</b> Tap "Download GPX" below. <b>2.</b> Open it from your phone's Downloads and choose OS Maps. (Needs an OS Maps Premium subscription to bring routes in.)</React.Fragment>;
   } else if (navApp === 'alltrails') {
     stepsText = <React.Fragment><b>1.</b> Tap "Download GPX" below. <b>2.</b> Open the AllTrails app itself, tap Upload/+, and choose the downloaded file from your Downloads — it won't appear when you tap the file directly. (Needs an AllTrails+ subscription to import custom routes.)</React.Fragment>;
+  } else if (navApp === 'organicmaps') {
+    stepsText = <React.Fragment><b>1.</b> Tap "Download GPX" below. <b>2.</b> Open the downloaded file and choose Organic Maps — the route is added to your bookmarks and shown on the map. If it doesn't appear in the list, open Organic Maps itself, go to Bookmarks and tap Import. (Free, works offline.)</React.Fragment>;
   } else if (navApp === 'outdooractive') {
     stepsText = <React.Fragment><b>1.</b> Tap "Download GPX" below. <b>2.</b> Open the Outdoor Active app itself and use its Import option to choose the downloaded file — it may not appear when you tap the file directly.</React.Fragment>;
   } else {
