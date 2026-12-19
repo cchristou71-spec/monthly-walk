@@ -240,6 +240,7 @@
     background:none; border:none; color:var(--forest); font-size:11.5px; font-weight:700;
     text-decoration:underline; cursor:pointer; padding:0; margin-top:8px; display:block;
   }
+  .walk-footer-nav{display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 24px;}
   .follow-box{margin:0 0 12px;}
   .follow-btn{
     display:block; width:100%; box-sizing:border-box; text-align:center; text-decoration:none;
@@ -869,8 +870,11 @@ function CompassMark() {
   );
 }
 
-function DocumentsSection({ title, docs, onUpload, onDelete, canEdit, uploading, allowText=false, onSaveText, textTitle='Paste or type menu text', textPlaceholder="Paste the pub's food or drinks menu here…", textButton='Save menu text', textHint='Saved menu text appears automatically below.', textFileName='Pub menu', textNoun='menu' }) {
+function DocumentsSection({ title, docs, onUpload, onDelete, canEdit, uploading, allowText=false, onSaveText, textTitle='Paste or type menu text', textPlaceholder="Paste the pub's food or drinks menu here…", textButton='Save menu text', textHint='Saved menu text appears automatically below.', textFileName='Pub menu', textNoun='menu', textOnlyWhenEmpty=false, onReplaceText }) {
   const [textDraft, setTextDraft] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [editDraft, setEditDraft] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
   const [savingText, setSavingText] = useState(false);
   const [textContents, setTextContents] = useState({});
   const [loadingTextIds, setLoadingTextIds] = useState({});
@@ -917,6 +921,19 @@ function DocumentsSection({ title, docs, onUpload, onDelete, canEdit, uploading,
       alert('Text copied to clipboard');
     } catch (err) { alert('Could not copy this text. Please try again.'); }
   };
+  const startEdit = (doc) => {
+    setEditDraft((Object.prototype.hasOwnProperty.call(textContents, doc.id) ? textContents[doc.id] : '').replace(/\r\n?/g, '\n'));
+    setEditingId(doc.id);
+  };
+  const saveEdit = async (doc) => {
+    const value = editDraft.trim();
+    if (!value || !onReplaceText) return;
+    setSavingEdit(true);
+    try {
+      await onReplaceText(doc, new File([value], doc.file_name || `${textFileName}.txt`, { type: 'text/plain' }));
+      setEditingId(null);
+    } finally { setSavingEdit(false); }
+  };
   const saveText = async () => {
     const value = textDraft.trim();
     if (!value || !onSaveText) return;
@@ -938,7 +955,7 @@ function DocumentsSection({ title, docs, onUpload, onDelete, canEdit, uploading,
           </label>
         )}
       </div>
-      {allowText && canEdit && (
+      {allowText && canEdit && !(textOnlyWhenEmpty && docs.length > 0) && (
         <div style={{marginTop:12, padding:12, background:'var(--sage-soft)', borderRadius:10}}>
           <label style={{display:'block', fontWeight:600, marginBottom:6}}>{textTitle}</label>
           <textarea rows="6" value={textDraft} onChange={e => setTextDraft(e.target.value)} placeholder={textPlaceholder} style={{width:'100%', boxSizing:'border-box'}} />
@@ -962,9 +979,26 @@ function DocumentsSection({ title, docs, onUpload, onDelete, canEdit, uploading,
             {canEdit && <button className="doc-action doc-action-btn" onClick={() => onDelete(doc)} title="Delete">✕</button>}
           </div>
           {isTextDoc(doc) && (
-            <div className="menu-text-view" role="region" aria-label={`Full menu: ${doc.file_name}`}>
+            <div className="menu-text-view" role="region" aria-label={`Full ${textNoun}: ${doc.file_name}`}>
               <div className="menu-text-view-title">{textNoun === 'menu' ? 'Menu details' : textNoun.charAt(0).toUpperCase() + textNoun.slice(1) + ' details'}</div>
-              {loadingTextIds[doc.id] ? `Loading ${textNoun}…` : failedTextIds[doc.id] ? `The ${textNoun} text could not be loaded. Use Copy to try again.` : (textContents[doc.id] || `(This ${textNoun} is empty.)`).replace(/\r\n?/g, '\n').trim()}
+              {editingId === doc.id ? (
+                <div style={{whiteSpace:'normal'}}>
+                  <textarea rows="10" value={editDraft} onChange={e => setEditDraft(e.target.value)} style={{width:'100%', boxSizing:'border-box'}} />
+                  <div style={{display:'flex', gap:8, marginTop:8}}>
+                    <button type="button" className="btn small primary" disabled={!editDraft.trim() || savingEdit || uploading} onClick={() => saveEdit(doc)}>{savingEdit || uploading ? 'Saving…' : 'Save changes'}</button>
+                    <button type="button" className="btn small secondary" disabled={savingEdit} onClick={() => setEditingId(null)}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <React.Fragment>
+                  {loadingTextIds[doc.id] ? `Loading ${textNoun}…` : failedTextIds[doc.id] ? `The ${textNoun} text could not be loaded. Use Copy to try again.` : (textContents[doc.id] || `(This ${textNoun} is empty.)`).replace(/\r\n?/g, '\n').trim()}
+                  {canEdit && onReplaceText && !loadingTextIds[doc.id] && !failedTextIds[doc.id] && (
+                    <div style={{whiteSpace:'normal', marginTop:12}}>
+                      <button type="button" className="btn small secondary" onClick={() => startEdit(doc)}>✏️ Edit {textNoun}</button>
+                    </div>
+                  )}
+                </React.Fragment>
+              )}
             </div>
           )}
         </React.Fragment>
@@ -2102,6 +2136,23 @@ function App() {
     if (onDone) onDone();
   };
 
+  // Replace a saved text document with edited text (new file in, old file out, no prompts)
+  const replaceTextDocument = async (doc, file, scope, onDone) => {
+    const safeName = file.name.replace(/[^a-zA-Z0-9.\-_ ]/g, '_');
+    const prefix = scope.level_id ? `level/${scope.level_id}` : scope.trip_id ? `trip/${scope.trip_id}` : `event/${scope.event_id}`;
+    const path = `${prefix}/${Date.now()}_${safeName}`;
+    const { error: upErr } = await sb.storage.from('walk-documents').upload(path, file);
+    if (upErr) { flashToast('Could not save changes'); throw upErr; }
+    const { data: urlData } = sb.storage.from('walk-documents').getPublicUrl(path);
+    const { error: dbErr } = await sb.from('walk_documents').update({
+      file_path: path, file_url: urlData.publicUrl, file_size: file.size, content_type: file.type || 'text/plain',
+    }).eq('id', doc.id);
+    if (dbErr) { await sb.storage.from('walk-documents').remove([path]); flashToast('Could not save changes'); throw dbErr; }
+    if (doc.file_path) await sb.storage.from('walk-documents').remove([doc.file_path]);
+    flashToast('Report updated');
+    if (onDone) onDone();
+  };
+
   const deleteDocument = async (doc, onDone) => {
     if (!window.confirm(`Delete "${doc.file_name}"?`)) return;
     await sb.storage.from('walk-documents').remove([doc.file_path]);
@@ -2840,7 +2891,8 @@ function App() {
                 )}
                 <DocumentsSection
                   title="Walk report"
-                  allowText textTitle="Type or paste the report" textPlaceholder="How the walk went, numbers, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Walk report" textNoun="report"
+                  allowText textTitle="Type or paste the report" textPlaceholder="How the walk went, numbers, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Walk report" textNoun="report" textOnlyWhenEmpty
+                  onReplaceText={(doc, file) => replaceTextDocument(doc, file, { event_id: selectedEvent.id }, () => loadEventDocuments(selectedEvent.id))}
                   onSaveText={(file) => uploadDocument(file, { event_id: selectedEvent.id, category: 'report' }, () => loadEventDocuments(selectedEvent.id))}
                   docs={eventDocuments.filter(d => d.category === 'report')}
                   canEdit={isOrganiserOfSelected}
@@ -2950,6 +3002,15 @@ function App() {
                 )}
               </div>
               )}
+
+              <div className="walk-footer-nav">
+                {selectedWalkSection !== 'details' && (
+                  <button className="btn small secondary" onClick={() => { setSelectedWalkSection('details'); setWhosInOpen(false); const el = document.querySelector('.walk-picker') || document.querySelector('.walk-section-nav'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>← Back to walk details</button>
+                )}
+                {shareScope !== 'walk' && visibleEvents.length > 1 && (
+                  <button className="btn small secondary" onClick={() => { const el = document.querySelector('.walk-picker'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); const sel = el && el.querySelector('select'); if (sel) setTimeout(() => { try { sel.focus(); if (sel.showPicker) sel.showPicker(); } catch (e) {} }, 400); }}>🗓️ Choose another walk</button>
+                )}
+              </div>
             </React.Fragment>
           )}
 
@@ -3855,7 +3916,8 @@ function App() {
                 )}
                 <DocumentsSection
                   title=""
-                  allowText textTitle="Type or paste the report" textPlaceholder="How the trip went, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Trip report" textNoun="report"
+                  allowText textTitle="Type or paste the report" textPlaceholder="How the trip went, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Trip report" textNoun="report" textOnlyWhenEmpty
+                  onReplaceText={(doc, file) => replaceTextDocument(doc, file, { trip_id: selectedTrip.id }, () => loadTripDetail(selectedTrip.id))}
                   onSaveText={(file) => uploadDocument(file, { trip_id: selectedTrip.id, category: 'report' }, () => loadTripDetail(selectedTrip.id))}
                   docs={tripDocuments.filter(d => d.level_id == null && d.category === 'report')}
                   canEdit={isTripOrganiser}
@@ -4021,7 +4083,8 @@ function App() {
               <div className="card">
                 <DocumentsSection
                   title="Walk report"
-                  allowText textTitle="Type or paste the report" textPlaceholder="How the walk went, numbers, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Walk report" textNoun="report"
+                  allowText textTitle="Type or paste the report" textPlaceholder="How the walk went, numbers, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Walk report" textNoun="report" textOnlyWhenEmpty
+                  onReplaceText={(doc, file) => replaceTextDocument(doc, file, { trip_id: selectedTrip.id, level_id: selectedLevel.id }, () => loadTripDetail(selectedTrip.id))}
                   onSaveText={(file) => uploadDocument(file, { trip_id: selectedTrip.id, level_id: selectedLevel.id, category: 'report' }, () => loadTripDetail(selectedTrip.id))}
                   docs={tripDocuments.filter(d => d.level_id === selectedLevel.id && d.category !== 'route_image')}
                   canEdit={isTripOrganiser}
