@@ -498,16 +498,7 @@ function parseGpxPoints(gpxText) {
 }
 
 function openInNavApp(lat, lng, label) {
-  const geoUrl = `geo:${lat},${lng}?q=${lat},${lng}(${encodeURIComponent(label)})`;
-  const fallbackUrl = `https://www.google.com/maps?q=${lat},${lng}`;
-  let didHide = false;
-  const onVis = () => { if (document.hidden) didHide = true; };
-  document.addEventListener('visibilitychange', onVis);
-  window.location.href = geoUrl;
-  setTimeout(() => {
-    document.removeEventListener('visibilitychange', onVis);
-    if (!didHide) window.open(fallbackUrl, '_blank');
-  }, 700);
+  window.open(`https://explore.osmaps.com/pin?lat=${lat}&lon=${lng}&zoom=16`, '_blank');
 }
 if (typeof window !== 'undefined') window.openInNavApp = openInNavApp;
 
@@ -516,7 +507,7 @@ function navPopupHtml(lat, lng, label) {
     <b style="font-size:13px;">${label}</b><br/>
     <button onclick="window.openInNavApp(${lat},${lng},'${label}')"
       style="margin-top:6px; background:#1F3B2C; color:#fff; border:none; border-radius:7px;
-      padding:7px 12px; font-weight:700; font-size:12.5px; cursor:pointer;">🧭 Open in Maps app</button>
+      padding:7px 12px; font-weight:700; font-size:12.5px; cursor:pointer;">🧭 Open in OS Maps</button>
   </div>`;
 }
 
@@ -552,7 +543,7 @@ const NAV_APP_LABELS = {
 };
 
 function NavHelp() {
-  const [navApp, setNavApp] = useState(() => localStorage.getItem('walkgroup_nav_app') || '');
+  const [navApp, setNavApp] = useState(() => localStorage.getItem('walkgroup_nav_app') || 'os');
   const pick = (val) => { localStorage.setItem('walkgroup_nav_app', val); setNavApp(val); };
   const change = () => { localStorage.removeItem('walkgroup_nav_app'); setNavApp(''); };
 
@@ -2748,20 +2739,15 @@ function App() {
                         📥 Download GPX
                       </a>
                     )}
-                    {selectedEvent.gpx_content && (
-                      <a className="link-chip" href={'cos.html#walk=' + selectedEvent.id} onClick={() => openInCos(selectedEvent.gpx_content, selectedEvent.gpx_filename)}>
-                        🗺️ Open in COS
-                      </a>
-                    )}
                     {selectedEvent.start_lat != null && selectedEvent.start_lng != null && (
                       <a className="link-chip" target="_blank" rel="noopener noreferrer"
-                        href={`https://www.google.com/maps?q=${selectedEvent.start_lat},${selectedEvent.start_lng}`}>
+                        href={`https://explore.osmaps.com/pin?lat=${selectedEvent.start_lat}&lon=${selectedEvent.start_lng}&zoom=16`}>
                         📍 Start point
                       </a>
                     )}
                     {selectedEvent.end_lat != null && selectedEvent.end_lng != null && (
                       <a className="link-chip" target="_blank" rel="noopener noreferrer"
-                        href={`https://www.google.com/maps?q=${selectedEvent.end_lat},${selectedEvent.end_lng}`}>
+                        href={`https://explore.osmaps.com/pin?lat=${selectedEvent.end_lat}&lon=${selectedEvent.end_lng}&zoom=16`}>
                         🏁 End point
                       </a>
                     )}
@@ -3985,14 +3971,11 @@ function App() {
                         {selectedLevel.gpx_content && (
                           <a className="link-chip" href={gpxDownloadHref(selectedLevel.gpx_content)} download={selectedLevel.gpx_filename || 'route.gpx'}>📥 Download GPX</a>
                         )}
-                        {selectedLevel.gpx_content && (
-                          <a className="link-chip" href={'cos.html#level=' + selectedLevel.id} onClick={() => openInCos(selectedLevel.gpx_content, selectedLevel.gpx_filename)}>🗺️ Open in COS</a>
-                        )}
                         {selectedLevel.start_lat != null && selectedLevel.start_lng != null && (
-                          <a className="link-chip" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps?q=${selectedLevel.start_lat},${selectedLevel.start_lng}`}>📍 Start</a>
+                          <a className="link-chip" target="_blank" rel="noopener noreferrer" href={`https://explore.osmaps.com/pin?lat=${selectedLevel.start_lat}&lon=${selectedLevel.start_lng}&zoom=16`}>📍 Start</a>
                         )}
                         {selectedLevel.end_lat != null && selectedLevel.end_lng != null && (
-                          <a className="link-chip" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps?q=${selectedLevel.end_lat},${selectedLevel.end_lng}`}>🏁 End</a>
+                          <a className="link-chip" target="_blank" rel="noopener noreferrer" href={`https://explore.osmaps.com/pin?lat=${selectedLevel.end_lat}&lon=${selectedLevel.end_lng}&zoom=16`}>🏁 End</a>
                         )}
                         {selectedLevel.start_lat != null && selectedLevel.end_lat != null && (
                           <a className="link-chip" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/dir/?api=1&origin=${selectedLevel.start_lat},${selectedLevel.start_lng}&destination=${selectedLevel.end_lat},${selectedLevel.end_lng}`}>🧭 Directions</a>
