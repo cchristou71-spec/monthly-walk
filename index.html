@@ -869,7 +869,7 @@ function CompassMark() {
   );
 }
 
-function DocumentsSection({ title, docs, onUpload, onDelete, canEdit, uploading, allowText=false, onSaveText, textTitle='Paste or type menu text', textPlaceholder="Paste the pub's food or drinks menu here…", textButton='Save menu text', textHint='Saved menu text appears automatically below.', textFileName='Pub menu' }) {
+function DocumentsSection({ title, docs, onUpload, onDelete, canEdit, uploading, allowText=false, onSaveText, textTitle='Paste or type menu text', textPlaceholder="Paste the pub's food or drinks menu here…", textButton='Save menu text', textHint='Saved menu text appears automatically below.', textFileName='Pub menu', textNoun='menu' }) {
   const [textDraft, setTextDraft] = useState('');
   const [savingText, setSavingText] = useState(false);
   const [textContents, setTextContents] = useState({});
@@ -957,14 +957,14 @@ function DocumentsSection({ title, docs, onUpload, onDelete, canEdit, uploading,
               <div className="doc-name">{doc.file_name}</div>
               <div className="doc-meta">{fmtFileSize(doc.file_size)}{doc.uploaded_by ? ` · added by ${doc.uploaded_by}` : ''}</div>
             </div>
-            {isTextDoc(doc) && <button type="button" className="doc-action doc-action-btn" onClick={() => copyTextFile(doc)} title="Copy menu text">Copy</button>}
+            {isTextDoc(doc) && <button type="button" className="doc-action doc-action-btn" onClick={() => copyTextFile(doc)} title={`Copy ${textNoun} text`}>Copy</button>}
             {!isTextDoc(doc) && <a className="doc-action" href={doc.file_url} target="_blank" rel="noopener noreferrer" title="Open / download">📤</a>}
             {canEdit && <button className="doc-action doc-action-btn" onClick={() => onDelete(doc)} title="Delete">✕</button>}
           </div>
           {isTextDoc(doc) && (
             <div className="menu-text-view" role="region" aria-label={`Full menu: ${doc.file_name}`}>
-              <div className="menu-text-view-title">Menu details</div>
-              {loadingTextIds[doc.id] ? 'Loading menu…' : failedTextIds[doc.id] ? 'Menu text could not be loaded. Use Copy to try again.' : (textContents[doc.id] || '(This menu is empty.)').replace(/\r\n?/g, '\n').trim()}
+              <div className="menu-text-view-title">{textNoun === 'menu' ? 'Menu details' : textNoun.charAt(0).toUpperCase() + textNoun.slice(1) + ' details'}</div>
+              {loadingTextIds[doc.id] ? `Loading ${textNoun}…` : failedTextIds[doc.id] ? `The ${textNoun} text could not be loaded. Use Copy to try again.` : (textContents[doc.id] || `(This ${textNoun} is empty.)`).replace(/\r\n?/g, '\n').trim()}
             </div>
           )}
         </React.Fragment>
@@ -2840,7 +2840,7 @@ function App() {
                 )}
                 <DocumentsSection
                   title="Walk report"
-                  allowText textTitle="Type or paste the report" textPlaceholder="How the walk went, numbers, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Walk report"
+                  allowText textTitle="Type or paste the report" textPlaceholder="How the walk went, numbers, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Walk report" textNoun="report"
                   onSaveText={(file) => uploadDocument(file, { event_id: selectedEvent.id, category: 'report' }, () => loadEventDocuments(selectedEvent.id))}
                   docs={eventDocuments.filter(d => d.category === 'report')}
                   canEdit={isOrganiserOfSelected}
@@ -3855,7 +3855,7 @@ function App() {
                 )}
                 <DocumentsSection
                   title=""
-                  allowText textTitle="Type or paste the report" textPlaceholder="How the trip went, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Trip report"
+                  allowText textTitle="Type or paste the report" textPlaceholder="How the trip went, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Trip report" textNoun="report"
                   onSaveText={(file) => uploadDocument(file, { trip_id: selectedTrip.id, category: 'report' }, () => loadTripDetail(selectedTrip.id))}
                   docs={tripDocuments.filter(d => d.level_id == null && d.category === 'report')}
                   canEdit={isTripOrganiser}
@@ -4021,7 +4021,7 @@ function App() {
               <div className="card">
                 <DocumentsSection
                   title="Walk report"
-                  allowText textTitle="Type or paste the report" textPlaceholder="How the walk went, numbers, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Walk report"
+                  allowText textTitle="Type or paste the report" textPlaceholder="How the walk went, numbers, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Walk report" textNoun="report"
                   onSaveText={(file) => uploadDocument(file, { trip_id: selectedTrip.id, level_id: selectedLevel.id, category: 'report' }, () => loadTripDetail(selectedTrip.id))}
                   docs={tripDocuments.filter(d => d.level_id === selectedLevel.id && d.category !== 'route_image')}
                   canEdit={isTripOrganiser}
