@@ -240,6 +240,7 @@
     background:none; border:none; color:var(--forest); font-size:11.5px; font-weight:700;
     text-decoration:underline; cursor:pointer; padding:0; margin-top:8px; display:block;
   }
+  .walk-top-nav{margin:-4px 0 12px;}
   .walk-footer-nav{display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 24px;}
   .follow-box{margin:0 0 12px;}
   .follow-btn{
@@ -2783,6 +2784,11 @@ function App() {
                   </button>
                 ))}
               </div>
+              {shareScope !== 'walk' && visibleEvents.length > 1 && (
+                <div className="walk-top-nav">
+                  <button className="btn small secondary" onClick={() => { const el = document.querySelector('.walk-picker'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); const sel = el && el.querySelector('select'); if (sel) setTimeout(() => { try { sel.focus(); if (sel.showPicker) sel.showPicker(); } catch (e) {} }, 400); }}>🗓️ Choose another walk</button>
+                </div>
+              )}
               {selectedWalkSection === 'details' && (
               <div className="card">
                 <div className="row-between">
