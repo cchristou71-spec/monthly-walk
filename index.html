@@ -643,6 +643,46 @@ function MapControls({ mapStyle, setMapStyle, locationOn, toggleLocation, expand
   );
 }
 
+// ---- Walk report summary shown on Walk Details ----
+function ReportSummary({ docs, reportText }) {
+  const isTxt = (d) => d.content_type === 'text/plain' || (d.file_name || '').toLowerCase().endsWith('.txt');
+  const textDoc = docs.find(isTxt);
+  const files = docs.filter(d => !isTxt(d));
+  const [text, setText] = useState('');
+  const [open, setOpen] = useState(false);
+  const url = textDoc ? textDoc.file_url : '';
+  useEffect(() => {
+    let off = false;
+    setText(''); setOpen(false);
+    if (url) {
+      fetch(url).then(r => r.ok ? r.text() : '').then(t => { if (!off) setText(t); }).catch(() => {});
+    }
+    return () => { off = true; };
+  }, [url]);
+  const body = (text || reportText || '').replace(/\r\n?/g, '\n').trim();
+  if (!body && files.length === 0) return null;
+  const LIMIT = 500;
+  const long = body.length > LIMIT;
+  return (
+    <div style={{marginTop:16, paddingTop:14, borderTop:'1px solid var(--line)'}}>
+      <div className="eyebrow">Walk report</div>
+      {body && (
+        <p className="walk-details" style={{whiteSpace:'pre-wrap', margin:'0 0 8px'}}>
+          {(open || !long) ? body : body.slice(0, LIMIT).trimEnd() + '…'}
+        </p>
+      )}
+      {long && <button type="button" className="btn small secondary" onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Read full report'}</button>}
+      {files.length > 0 && (
+        <div className="route-links" style={{marginTop: body ? 10 : 0}}>
+          {files.map(f => (
+            <a key={f.id} className="link-chip" href={f.file_url} target="_blank" rel="noopener noreferrer">📄 Open report: {f.file_name}</a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---- Route map image (photo/screenshot of an OS map) ----
 function shrinkImage(file, maxDim = 2000) {
   return new Promise(resolve => {
@@ -2765,6 +2805,7 @@ function App() {
                   <div className="stat"><b>{counts.lunch}</b><span>Lunch</span></div>
                   <div className="stat"><b>{counts.drive}</b><span>Driving</span></div>
                 </div>
+                <ReportSummary docs={eventDocuments.filter(d => d.category === 'report')} reportText={selectedEvent.report_text} />
               </div>
               )}
 
