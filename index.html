@@ -1452,6 +1452,21 @@ function App() {
     }
   };
 
+  const shareApp = () => {
+    const url = buildShareUrl({});
+    const text = [
+      'HDSG Walks — our walking group app. See walk details, routes, maps, lunch and reports.',
+      '',
+      '1. Tap the link below to open the app.',
+      '2. To keep it on your phone, add it to your home screen:',
+      '   Android (Chrome): tap the ⋮ menu, then "Add to Home screen" or "Install app".',
+      '   iPhone (Safari): tap the Share icon, then "Add to Home Screen".',
+      '3. Next time, just tap the HDSG Walks icon.',
+      ''
+    ].join('\n');
+    shareLink(url, 'HDSG Walks', text);
+  };
+
   const shareWalk = () => {
     if (!selectedEvent) return;
     const url = buildShareUrl({ walk: selectedEvent.id });
@@ -2738,7 +2753,10 @@ function App() {
           )}
           <div className="whoami">
             <span>{myName ? <React.Fragment>Signed in as <b>{myName}</b></React.Fragment> : 'Viewing only'}</span>
-            <button onClick={() => setShowIdentity(true)}>{myName ? 'Switch' : "I'm an organiser"}</button>
+            <span style={{display:'flex', gap:12, alignItems:'center'}}>
+              {!shareScope && <button onClick={shareApp}>📲 Share app</button>}
+              <button onClick={() => setShowIdentity(true)}>{myName ? 'Switch' : "I'm an organiser"}</button>
+            </span>
           </div>
         </div>
       </div>
