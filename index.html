@@ -642,6 +642,65 @@ function MapControls({ mapStyle, setMapStyle, locationOn, toggleLocation, expand
   );
 }
 
+// ---- Route map image (photo/screenshot of an OS map) ----
+function shrinkImage(file, maxDim = 2000) {
+  return new Promise(resolve => {
+    if (!file || !/^image\//.test(file.type) || /gif|svg/.test(file.type)) return resolve(file);
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      if (scale === 1 && file.size < 1500000) { URL.revokeObjectURL(url); return resolve(file); }
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => {
+        URL.revokeObjectURL(url);
+        if (!b) return resolve(file);
+        resolve(new File([b], (file.name || 'route').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+      }, 'image/jpeg', 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+function RouteImages({ docs, canEdit, uploading, onUpload, onDelete }) {
+  const [busy, setBusy] = useState(false);
+  const pick = async (f) => {
+    if (!f) return;
+    setBusy(true);
+    try { await onUpload(await shrinkImage(f)); } finally { setBusy(false); }
+  };
+  if (!docs.length && !canEdit) return null;
+  return (
+    <div style={{marginTop:14}}>
+      <div className="row-between">
+        <div className="eyebrow" style={{marginBottom:0}}>Route map image</div>
+        {canEdit && (
+          <label className="btn small secondary" style={{cursor: (busy || uploading) ? 'default' : 'pointer', opacity: (busy || uploading) ? 0.6 : 1}}>
+            {(busy || uploading) ? 'Uploading…' : '🖼️ Add image'}
+            <input type="file" accept="image/*" style={{display:'none'}} disabled={busy || uploading}
+              onChange={e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; pick(f); }} />
+          </label>
+        )}
+      </div>
+      {docs.length === 0 && <div className="empty">Have a screenshot or photo of the OS map? Add it here for everyone to see.</div>}
+      {docs.map(d => (
+        <div key={d.id} style={{marginTop:10}}>
+          <a href={d.file_url} target="_blank" rel="noopener noreferrer">
+            <img src={d.file_url} alt={d.file_name} style={{width:'100%', display:'block', borderRadius:10, border:'1px solid var(--line)'}} />
+          </a>
+          <div className="doc-meta" style={{marginTop:4}}>
+            Tap the image to open it full size and zoom
+            {canEdit && <> · <button type="button" onClick={() => onDelete(d)} style={{background:'none', border:'none', color:'#b4472f', textDecoration:'underline', padding:0, font:'inherit', cursor:'pointer'}}>Remove</button></>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ---- One-tap "follow this route" button ----
 function FollowRoute({ gpxContent, gpxFilename, routeLink }) {
   const [msg, setMsg] = useState('');
@@ -810,7 +869,7 @@ function CompassMark() {
   );
 }
 
-function DocumentsSection({ title, docs, onUpload, onDelete, canEdit, uploading, allowText=false, onSaveText }) {
+function DocumentsSection({ title, docs, onUpload, onDelete, canEdit, uploading, allowText=false, onSaveText, textTitle='Paste or type menu text', textPlaceholder="Paste the pub's food or drinks menu here…", textButton='Save menu text', textHint='Saved menu text appears automatically below.', textFileName='Pub menu' }) {
   const [textDraft, setTextDraft] = useState('');
   const [savingText, setSavingText] = useState(false);
   const [textContents, setTextContents] = useState({});
@@ -863,7 +922,7 @@ function DocumentsSection({ title, docs, onUpload, onDelete, canEdit, uploading,
     if (!value || !onSaveText) return;
     setSavingText(true);
     try {
-      await onSaveText(new File([value], `Pub menu ${new Date().toISOString().slice(0,10)}.txt`, { type: 'text/plain' }));
+      await onSaveText(new File([value], `${textFileName} ${new Date().toISOString().slice(0,10)}.txt`, { type: 'text/plain' }));
       setTextDraft('');
     } finally { setSavingText(false); }
   };
@@ -881,12 +940,12 @@ function DocumentsSection({ title, docs, onUpload, onDelete, canEdit, uploading,
       </div>
       {allowText && canEdit && (
         <div style={{marginTop:12, padding:12, background:'var(--sage-soft)', borderRadius:10}}>
-          <label style={{display:'block', fontWeight:600, marginBottom:6}}>Paste or type menu text</label>
-          <textarea rows="6" value={textDraft} onChange={e => setTextDraft(e.target.value)} placeholder="Paste the pub's food or drinks menu here…" style={{width:'100%', boxSizing:'border-box'}} />
+          <label style={{display:'block', fontWeight:600, marginBottom:6}}>{textTitle}</label>
+          <textarea rows="6" value={textDraft} onChange={e => setTextDraft(e.target.value)} placeholder={textPlaceholder} style={{width:'100%', boxSizing:'border-box'}} />
           <button type="button" className="btn small primary" disabled={!textDraft.trim() || savingText || uploading} onClick={saveText} style={{marginTop:8}}>
-            {savingText || uploading ? 'Saving…' : 'Save menu text'}
+            {savingText || uploading ? 'Saving…' : textButton}
           </button>
-          <div style={{fontSize:12, color:'var(--muted)', marginTop:6}}>Saved menu text appears automatically below.</div>
+          <div style={{fontSize:12, color:'var(--muted)', marginTop:6}}>{textHint}</div>
         </div>
       )}
       {docs.length === 0 && <div className="empty">No documents yet.</div>}
@@ -2683,6 +2742,13 @@ function App() {
                   </div>
                 )}
                 <FollowRoute gpxContent={selectedEvent.gpx_content} gpxFilename={selectedEvent.gpx_filename} routeLink={selectedEvent.route_link} />
+                <RouteImages
+                  docs={eventDocuments.filter(d => d.category === 'route_image')}
+                  canEdit={isOrganiserOfSelected}
+                  uploading={uploadingDoc}
+                  onUpload={(file) => uploadDocument(file, { event_id: selectedEvent.id, category: 'route_image' }, () => loadEventDocuments(selectedEvent.id))}
+                  onDelete={(doc) => deleteDocument(doc, () => loadEventDocuments(selectedEvent.id))}
+                />
                 {selectedEvent.gpx_content && (
                   <div style={{marginTop:14}}>
                     <div className="eyebrow" style={{marginBottom:0}}>Route{selectedEvent.gpx_filename ? ' — ' + selectedEvent.gpx_filename : ''}</div>
@@ -2774,6 +2840,8 @@ function App() {
                 )}
                 <DocumentsSection
                   title="Walk report"
+                  allowText textTitle="Type or paste the report" textPlaceholder="How the walk went, numbers, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Walk report"
+                  onSaveText={(file) => uploadDocument(file, { event_id: selectedEvent.id, category: 'report' }, () => loadEventDocuments(selectedEvent.id))}
                   docs={eventDocuments.filter(d => d.category === 'report')}
                   canEdit={isOrganiserOfSelected}
                   uploading={uploadingDoc}
@@ -3787,6 +3855,8 @@ function App() {
                 )}
                 <DocumentsSection
                   title=""
+                  allowText textTitle="Type or paste the report" textPlaceholder="How the trip went, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Trip report"
+                  onSaveText={(file) => uploadDocument(file, { trip_id: selectedTrip.id, category: 'report' }, () => loadTripDetail(selectedTrip.id))}
                   docs={tripDocuments.filter(d => d.level_id == null && d.category === 'report')}
                   canEdit={isTripOrganiser}
                   uploading={uploadingDoc}
@@ -3917,6 +3987,15 @@ function App() {
                     )}
                     {selectedLevel.details && <p className="walk-details" style={{margin:'0 0 6px'}}>{selectedLevel.details}</p>}
                     {selectedLevel.walk_type !== 'Non Walking Option' && <FollowRoute gpxContent={selectedLevel.gpx_content} gpxFilename={selectedLevel.gpx_filename} routeLink={selectedLevel.route_link} />}
+                    {selectedLevel.walk_type !== 'Non Walking Option' && (
+                      <RouteImages
+                        docs={tripDocuments.filter(d => d.level_id === selectedLevel.id && d.category === 'route_image')}
+                        canEdit={isTripOrganiser}
+                        uploading={uploadingDoc}
+                        onUpload={(file) => uploadDocument(file, { trip_id: selectedTrip.id, level_id: selectedLevel.id, category: 'route_image' }, () => loadTripDetail(selectedTrip.id))}
+                        onDelete={(doc) => deleteDocument(doc, () => loadTripDetail(selectedTrip.id))}
+                      />
+                    )}
                     {selectedLevel.walk_type !== 'Non Walking Option' && selectedLevel.gpx_content && <RouteMap gpxContent={selectedLevel.gpx_content} />}
                     {selectedLevel.walk_type !== 'Non Walking Option' && selectedLevel.gpx_content && <NavHelp />}
                     {(selectedLevel.start_lat != null || selectedLevel.end_lat != null || selectedLevel.gpx_content) && (
@@ -3942,7 +4021,9 @@ function App() {
               <div className="card">
                 <DocumentsSection
                   title="Walk report"
-                  docs={tripDocuments.filter(d => d.level_id === selectedLevel.id)}
+                  allowText textTitle="Type or paste the report" textPlaceholder="How the walk went, numbers, anything worth noting…" textButton="Save report" textHint="Saved reports appear automatically below." textFileName="Walk report"
+                  onSaveText={(file) => uploadDocument(file, { trip_id: selectedTrip.id, level_id: selectedLevel.id, category: 'report' }, () => loadTripDetail(selectedTrip.id))}
+                  docs={tripDocuments.filter(d => d.level_id === selectedLevel.id && d.category !== 'route_image')}
                   canEdit={isTripOrganiser}
                   uploading={uploadingDoc}
                   onUpload={(file) => uploadDocument(file, { trip_id: selectedTrip.id, level_id: selectedLevel.id, category: 'report' }, () => loadTripDetail(selectedTrip.id))}
